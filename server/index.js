@@ -6,6 +6,7 @@ import cors from "cors";
 import pg from "pg";
 // Our signup and login routes
 import authRoutes from "./auth.js";
+import orderRoutes from "./orders.js";
 
 // Create the server
 const app = express();
@@ -20,6 +21,7 @@ const db = new pg.Pool({
 
 // Switch on /auth/signup and /auth/login (must come after db)
 app.use("/auth", authRoutes(db));
+app.use("/api",orderRoutes(db));
 
 // Test address
 app.get("/", (req, res) => res.send("Get it on Time server is running"));

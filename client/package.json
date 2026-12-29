@@ -2,13 +2,16 @@
   "name": "client",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite" },
+  "scripts": {
+    "dev": "vite"
+  },
   "dependencies": {
+    "@tailwindcss/vite": "^4",
+    "pdf-lib": "^1.17.1",
     "react": "^19",
     "react-dom": "^19",
     "react-router-dom": "^7",
-    "tailwindcss": "^4",
-    "@tailwindcss/vite": "^4"
+    "tailwindcss": "^4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6",
