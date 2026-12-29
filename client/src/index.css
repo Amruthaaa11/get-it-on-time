@@ -1,0 +1,18 @@
+/* Font and Tailwind */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap");
+@import "tailwindcss";
+
+/* Our colours and font */
+@theme {
+  --color-paper: #f7f8f5;
+  --color-ink: #1d2f8f;
+  --color-marker: #ffe45c;
+  --font-sans: "Bricolage Grotesque", sans-serif;
+}
+
+/* Whole page */
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
