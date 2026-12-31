@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { PDFDocument } from "pdf-lib";
 import { PRINT_PRICES, STATIONERY } from "../data/prices.js";
 import { api } from "../data/api.js";
+import { parsePages } from "../../../server/pages.js";
 
 export default function StudentOrder() {
   const [shops, setShops] = useState([]);
@@ -10,7 +11,8 @@ export default function StudentOrder() {
   const [file, setFile] = useState(null);
   const [pages, setPages] = useState(0);
   const [copies, setCopies] = useState("1");
-  const [type, setType] = useState("bw");
+  const [colour, setType] = useState("");
+  const [bw,setBw]=useState("");
   const [note, setNote] = useState("");
   const [cart, setCart] = useState({});
   const [orderId, setOrderId] = useState("");
@@ -25,7 +27,10 @@ export default function StudentOrder() {
   async function chooseFile(e) {
     const chosen = e.target.files[0];
     setFile(null);
-    setPages(0);
+    const count=isPdf?(await PDFDocument.load(await chosen.arrayBuffer())).getPageCount():1;
+    setPages(count);
+    setColour("");
+    setBw(count==1?"1":'1-${count}');
     setError("");
     setOrderId("");
     if (!chosen) return;
@@ -39,18 +44,26 @@ export default function StudentOrder() {
   }
 
   const toNumber = (text) => Math.max(0, Math.floor(Number(text)));
-  const printCost = pages * toNumber(copies) * PRINT_PRICES[type];
+  const colourList =parsePages(colour,pages);
+  const bwList=parsePages(bw,pages);
+  let pageError="";
+  if(file && (!colourList||!bwList))pageError="Use page numbers from 1 to ${pages},like 1,3-5";
+  else if(file && colourList.some((n)=>bwList.includes(n))) pageError="A page can't be both colour and B&W";
+  else if(file && colourList.length+bwList.length===0)pageError="Choose at least one page";
+  const printCost=file&&!pageError
+    ? (colourList.length*PRINT_PRICES.colour+bwList.length*PRINT_PRICES.bw)*toNumber(copies)
+    :0;
   const itemsCost = STATIONERY.reduce((sum, i) => sum + i.price * (cart[i.id] || 0), 0);
   const total = printCost + itemsCost;
   const advance = total < 30 ? total : Math.ceil(total / 2);
-  const canOrder = shopId && file && toNumber(copies) > 0 && !sending && !orderId;
+  const canOrder = shopId && file && !pageError && toNumber(copies) > 0 && !sending && !orderId;
   const box = "mt-1 w-full border-2 border-ink bg-white p-2";
 
   async function placeOrder() {
     setSending(true);
     setError("");
     const data = new FormData();
-    Object.entries({ shopId, copies, type, note, cart: JSON.stringify(cart), file })
+    Object.entries({ shopId, copies, colour,bw, note, cart: JSON.stringify(cart), file })
       .forEach(([key, value]) => data.append(key, value));
     try {
       setOrderId((await api("/orders", "POST", data)).code);
@@ -84,14 +97,15 @@ export default function StudentOrder() {
         <input type="number" min="1" max="100" value={copies} className={box}
           onChange={(e) => setCopies(e.target.value)} />
       </label>
-
       <label className="mt-4 block font-semibold">
-        Print type
-        <select value={type} className={box} onChange={(e) => setType(e.target.value)}>
-          <option value="bw">Black and white (₹{PRINT_PRICES.bw} a page)</option>
-          <option value="colour">Colour (₹{PRINT_PRICES.colour} a page)</option>
-        </select>
+        Colour pages (₹{PRINT_PRICES.colour} each)
+        <input value={colour} onChange={(e) => setColour(e.target.value)} placeholder="1, 5-7" className={box} />
       </label>
+      <label className="mt-4 block font-semibold">
+        Black and white pages (₹{PRINT_PRICES.bw} each)
+        <input value={bw} onChange={(e) => setBw(e.target.value)} placeholder="2-4" className={box} />
+      </label>
+      <p className="text-red-700">{pageError}</p>
 
       <label className="mt-4 block font-semibold">
         Instructions
@@ -99,15 +113,25 @@ export default function StudentOrder() {
       </label>
 
       <h2 className="mt-6 text-xl font-extrabold">Stationery</h2>
+      <div className="mt-2 grid grid-cols-3 gap-2">
       {STATIONERY.map((item) => (
-        <label key={item.id} className="mt-2 flex items-center justify-between">
-          <span>{item.name} (₹{item.price})</span>
-          <input type="number" min="0" max="50" value={cart[item.id] ?? 0}
-            className="w-20 border-2 border-ink bg-white p-1"
-            onChange={(e) => setCart({ ...cart, [item.id]: toNumber(e.target.value) })} />
-        </label>
-      ))}
-
+        <div key={item.id}
+        className={`border-2 border-ink p-2 text-center ${cart[item.id] ? "bg-marker" : "bg-white"}`}>
+          <button type="button" onClick={() => changeQty(item.id, 1)} className="w-full">
+            <span className="block text-4xl">{item.icon}</span>
+            <span className="block text-sm font-semibold">{item.name}</span>
+            <span className="block text-sm">₹{item.price}</span>
+          </button>
+        {cart[item.id] > 0 && (
+          <div className="mt-1 flex justify-between">
+            <button type="button" onClick={() => changeQty(item.id, -1)} className="px-2 text-xl">−</button>
+            <span>{cart[item.id]}</span>
+            <button type="button" onClick={() => changeQty(item.id, 1)} className="px-2 text-xl">+</button>
+          </div>
+      )}
+    </div>
+  ))}
+</div>
       <section className="mt-6 border-2 border-dashed border-ink bg-white p-4">
         <p>Printing: ₹{printCost}</p>
         <p>Stationery: ₹{itemsCost}</p>

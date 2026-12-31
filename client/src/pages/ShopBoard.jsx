@@ -53,7 +53,9 @@ export default function ShopBoard() {
                 <p className="font-extrabold">{o.id}</p>
                 <p>{o.fileName}</p>
                 <button onClick={() => openFile(o.id)} className="underline">Open file</button>
-                <p>{o.pages} pages × {o.copies}, {o.type === "bw" ? "black and white" : "colour"}</p>
+                <p>Copies:{o.copies}</p>
+                <p>Colour Pages:{o.colour_pages||"none"}</p>
+                <p>B&W pages:{o.bw_pages||"none"}</p>
                 <p>{o.stationery}</p>
                 <p>{o.note}</p>
                 <p>Balance: ₹{o.balance}</p>

@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import multer from "multer";
 import { PDFDocument } from "pdf-lib";
 import { createClient } from "@supabase/supabase-js";
+import { parsePages } from "./pages.js";
 
 const PRINT = { bw: 2, colour: 10 };
 const ITEMS = { pen: ["Blue pen", 10], file: ["Project file", 25], sheets: ["A4 sheets (10)", 15] };
@@ -32,11 +33,11 @@ export default function orderRoutes(db) {
   });
 
   router.post("/orders", only("student"), upload.single("file"), async (req, res) => {
-    const { shopId, copies, type, note, cart } = req.body;
+    const { shopId, copies,colour,bw, type, note, cart } = req.body;
     const ext = TYPES[req.file?.mimetype];
     const c = Number(copies);
     const shop = await db.query("select shop_name from users where id = $1 and role = 'shop'", [Number(shopId) || 0]);
-    if (!shop.rowCount || !ext || !Number.isInteger(c) || c < 1 || c > 100 || !PRINT[type]) {
+    if (!shop.rowCount || !ext || !Number.isInteger(c) || c < 1 || c > 100) {
       return res.status(400).json({ error: "Check the order details" });
     }
 
@@ -44,7 +45,12 @@ export default function orderRoutes(db) {
     let pages = 1;
     if (ext === "pdf") {
       try {
-        pages = (await PDFDocument.load(req.file.buffer)).getPageCount();
+        const colourList = parsePages(colour,pages);
+        const bwList=parsePages(bw,pages);
+        if(!colourList||!bwList||colourList.some((n)=>bwList.includes(n))||!(colourList.length+bwList.length)){
+          return res.status(400).json({error:"Check the page numbers"});
+        }
+        let total=(colourList.length*PRINT.colour+bwList.length*PRINT.bw)*c;
       } catch {
         return res.status(400).json({ error: "This PDF is locked or damaged" });
       }
@@ -69,10 +75,10 @@ export default function orderRoutes(db) {
     if (error) return res.status(500).json({ error: "Upload failed" });
 
     const r = await db.query(
-      `insert into orders (student_id, shop_id, file_name, file_path, pages, copies, print_type, note, stationery, total, advance)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-      [req.user.id, shopId, req.file.originalname, path, pages, c, type, note, list.join(", "), total, advance]
-    );
+  `insert into orders (student_id, shop_id, file_name, file_path, pages, copies, print_type, note, stationery, total, advance, colour_pages, bw_pages)
+   values ($1,$2,$3,$4,$5,$6,'mixed',$7,$8,$9,$10,$11,$12) returning id`,
+  [req.user.id, shopId, req.file.originalname, path, pages, c, note, list.join(", "), total, advance, colour, bw]
+);
     res.status(201).json({ code: shop.rows[0].shop_name.slice(0, 3).toUpperCase() + "-" + r.rows[0].id });
   });
 
